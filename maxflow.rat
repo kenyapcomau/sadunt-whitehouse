@@ -1,0 +1,105 @@
+# maximum flow analysis program
+#
+# from "Systems Analysis and Design Using Network Techniques"
+# Whitehouse, Prentice Hall
+#
+# input format:
+# record 1: title, 64 characters
+# record 2 onwards: source node, sink node, max capacity (2i2,i4)
+#
+define(STDIN,5)
+define(STDOUT,6)
+
+implicit none
+integer t(99,99),a(99),b(99),stage(99)
+integer i,j,n,cnum,from,to,flow,maxc
+character*64 title
+#
+# clean up variables and arrays
+#
+maxc=0
+do i=1,99
+	do j=1,99
+		t(i,j)=0
+#
+# read in data
+#
+read(STDIN,501)title
+501 format(a)
+write(STDOUT,601)title
+601 format(x,a)
+n=0
+repeat{
+	read(STDIN,502,end=100)from,to,flow
+	502 format(2i2,i4)
+	if(from <= 0 | to <= 0){
+		write(STDOUT,602)from,to
+		602 format(x,i2,x,i2,' are invalid node numbers')
+		next
+		}
+	if(from == to){
+		write(STDOUT,603)from
+		603 format(' Node ',i2,
+			' is both source and sink - record ignored')
+		next
+		}
+	t(from,to)=flow
+	n=max(n,from,to)
+	}
+#
+# clean up arrays
+#
+100 if(n <= 0){
+	write(STDOUT,604)
+	604 format(' No nodes in this network - goodbye')
+	goto 1000
+	}
+repeat{
+	do i=1,n{
+		a(i)=0
+		b(i)=0
+		stage(i)=0
+		}
+	b(1)=-1
+	a(1)=1000000
+	do j=1,n
+		if(t(1,j) != 0){
+			stage(j)=1
+			a(j)=t(1,j)
+			b(j)=1
+			}
+	cnum=0
+	while(a(n) == 0){
+		do j=1,n
+			if(stage(j) != 0)
+				break
+#
+# can't label sink, no more stages, exit
+#
+		if(j > n)
+			goto 1000
+		cnum=cnum+1
+		do i=1,n
+			if(stage(i) == cnum){
+				stage(i)=0
+				do j=1,n
+					if(t(i,j) != 0 & b(j) == 0){
+						a(j)=min(t(i,j),a(i))
+						b(j)=i
+						stage(j)=cnum+1
+						}
+				}
+		}
+	i=b(n)
+	j=n
+	maxc=maxc+a(n)
+	while(i >= 0){
+		t(i,j)=t(i,j)-a(n)
+		t(j,i)=t(j,i)+a(n)
+		j=i
+		i=b(i)
+		}
+	}
+1000 write(STDOUT,605)maxc
+605 format(' Maximum flow in this network is ',i5)
+end

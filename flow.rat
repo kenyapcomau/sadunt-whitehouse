@@ -1,0 +1,109 @@
+# program to solve flowgraphs
+#
+# from "Systems Analysis and Design Using Network Techniques", pg 491
+# Whitehouse, Prentice-Hall
+#
+define(STDIN,5)
+define(STDOUT,6)
+
+implicit none
+integer i,j,k,nerr
+integer nodes(40)
+real tr(99,99),t		# tr(i,j) is transmittance from i to j
+logical issrc(99)
+character*64 title
+#
+repeat{
+	nerr=0
+	read(STDIN,500,end=1000)title
+	500 format(a)
+	write(STDOUT,600)title
+	600 format(' Solution of flowgraph'/x,a/' Input data'/,
+		' From   To    Transmittance')
+	do i=1,99{
+		issrc(i)=.false.
+		do j=1,99
+			tr(i,j)=0.0
+		}
+# read source nodes
+	read(STDIN,501,end=1000)nodes
+	501 format(40i2)
+	do i=1,40{
+		j=nodes(i)
+		if(j > 0)
+			issrc(j)=.true.
+		}
+# read data (blank record starts calculations)
+	repeat{
+		read(STDIN,502,end=1000)i,j,t
+		502 format(2i2,f10.0)
+		if(i == 0 | j == 0)
+			break
+		write(STDOUT,601)i,j,t
+		601 format(x,2(i4,x),1pe16.8)
+		if(i < 0 | j < 0){
+			write(STDOUT,602)i,j
+			602 format(' Invalid node number(s)',2i3)
+			nerr=nerr+1
+			next
+			}
+		tr(i,j)=tr(i,j)+t
+		}
+# identify the source nodes
+	if(nerr > 0)
+		next
+	do i=1,99{
+		if(issrc(i)){
+			write(STDOUT,603)i
+			603 format(x,i2,' specified as source')
+			}
+		}
+# remove self loops
+	do j=1,99{
+		if(tr(j,j) != 0.0){
+			t=1.0-tr(j,j)
+			if(t == 0.0){
+				write(STDOUT,604)j
+				604 format(' Unity self-loop on node',i3)
+				nerr=nerr+1
+				next
+				}
+			tr(j,j)=0.0
+			do i=1,99
+				tr(i,j)=tr(i,j)/t
+			}
+		}
+# process transmittances from sinks
+	if(nerr > 0)
+		next
+	do i=1,99{
+		if(!issrc(i)){
+			do j=1,99{
+				t=tr(i,j)
+				if(t == 0.0)
+					next
+				tr(i,j) = 0.0
+				do k=1,99
+					tr(k,j)=tr(k,j)+t*tr(k,i)
+				}
+			}
+		}
+# print out results
+	write(STDOUT,605)
+	605 format(' Resulting effective transmittances'/,
+		' From   To    Transmittance')
+	do i=1,99{
+		do j=1,99{
+			if(tr(i,j) != 0.0){
+				write(STDOUT,606)i,j,tr(i,j)
+				606 format(x,2(i4,x),1pe16.8)
+				}
+			}
+		}
+# if end of deck quit, else go back
+	}
+1000 if(nerr > 0){
+	write(STDOUT,607)nerr
+	607 format(x,i4,' errors in data input')
+	}
+end

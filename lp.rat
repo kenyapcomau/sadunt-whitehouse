@@ -1,0 +1,191 @@
+program lp
+implicit none
+
+define(MAXCOL,20)
+define(MAXCOLELT,21)	# MAXCOL + 1
+define(MAXROW,20)
+define(MAXROWELT,21)	# MAXROW + 1
+define(STDIN,5)
+define(STDOUT,6)
+define(DATAIN,7)
+define(PROUT,8)
+
+include lp.i
+
+integer status
+character ch
+
+open(STDOUT,file='sys$output',status='old',carriagecontrol='list')
+niter=0
+status=0
+call datent
+call setup
+while(status == 0){
+	call disply
+	call iter(status)
+	niter=niter+1
+	if(status == 1){
+		write(STDOUT,601)
+		601 format(/'Final tableau.')
+		}
+	else if(status == 2){
+		write(STDOUT,602)
+		602 format(/'No feasible solution')
+		}
+	else if(status == 0){
+		write(STDOUT,603)
+		603 format(/'Type <return> for next tableau or Q to quit',$)
+		read(STDIN,500)ch
+		500 format(a)
+		if(ch == 'Q' | ch == 'q')
+			status = 1
+		}
+	}
+call finish
+end
+
+subroutine datent
+implicit none
+integer i,j,status
+
+include lp.i
+
+read(DATAIN,700,end=1000)prhead
+read(DATAIN,700,end=1000)prfile
+700 format(a)
+if(prfile != ' '){
+	open(PROUT,file=prfile,status='new',carriagecontrol='list',
+		iostat=status)
+	if(status != 0){
+		write(STDOUT,600)status,prfile
+		600 format('Open status ',i3,' on file ',a/,
+			'No print output')
+		prfile=' '
+		}
+	}
+read(DATAIN,701,end=1000)ncol,nrow
+701 format(2i10)
+if(ncol <= 0 | ncol > MAXROW | nrow <= 0 | nrow > MAXROW){
+	write(STDOUT,601)ncol,nrow
+	601 format(2(i2,x),' are out of range')
+	stop
+	}
+do j=0,ncol{
+	read(DATAIN,702,end=1000)(table(i,j),i=0,nrow)
+	702 format(MAXROWELT f10.0)
+	}
+do j=0,ncol
+	do i=0,nrow
+		table(i,j)=-table(i,j)
+table(0,0)=0.0
+do j=0,ncol{
+	write(collab(j),100)j
+	100 format('X',i2.2)
+	}
+do i=0,nrow{
+	write(rowlab(i),101)i
+	101 format('Y',i2.2)
+	}
+return
+1000 write(STDOUT,602)
+602 format('Premature end of file')
+stop
+end
+
+subroutine setup
+implicit none
+
+include lp.i
+
+return
+end
+
+subroutine disply
+implicit none
+integer i,j,mcol
+
+include lp.i
+
+call clrscn
+write(STDOUT,600)prhead,niter
+600 format(a/'Iteration ',i2)
+if(prfile != ' '){
+	write(PROUT,600)prhead,niter
+	}
+mcol=min(ncol,10)
+write(STDOUT,601)(collab(i),i=0,mcol)
+601 format(10x,MAXCOLELT(x,a10))
+if(prfile != ' '){
+	write(PROUT,601)(collab(i),i=0,mcol)
+	}
+do i=0,nrow{
+	write(STDOUT,602)(rowlab(i),(table(i,j),j=0,mcol))
+	602 format(a10,MAXCOLELT(x,1pe10.3))
+	if(prfile != ' '){
+		write(PROUT,602)(rowlab(i),(table(i,j),j=0,mcol))
+		}
+	}
+return
+end
+
+subroutine iter(status)
+implicit none
+integer status
+integer i,j,r,c
+real t
+character*10 tlabel
+
+include lp.i
+
+r=1
+do i=2,nrow
+	if(table(i,0) < table(r,0))
+		r=i
+if(table(r,0) >= 0.0){
+	status=1
+	return
+	}
+c=0
+do j=1,ncol
+	if(table(r,j) < 0){
+		if(c == 0)
+			c=j
+		else if(table(0,j)/table(r,j) < table(0,c)/table(r,c))
+			c=j
+		}
+if(c == 0){
+	status=2
+	return
+	}
+t=1/table(r,c)
+table(r,c)=t
+do j=0,ncol
+	if(j != c)
+		table(r,j)=t*table(r,j)
+do i=0,nrow
+	if(i != r){
+		do j=0,ncol
+			if(j != c)
+				table(i,j)=table(i,j)-table(i,c)*table(r,j)
+		table(i,c)=-table(i,c)*t
+		}
+tlabel=collab(c)
+collab(c)=rowlab(r)
+rowlab(r)=tlabel
+return
+end
+
+subroutine finish
+implicit none
+
+include lp.i
+
+return
+end
+
+subroutine clrscn
+implicit none
+
+call lib$erase_page(1,1)
+return
+end
